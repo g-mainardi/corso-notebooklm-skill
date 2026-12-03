@@ -39,7 +39,9 @@ FOLDERFILE = re.compile(r'href="(https://virtuale\.unibo\.it/pluginfile\.php/\d+
 
 
 HOST = "virtuale.unibo.it"
-COOKIE = {"value": os.environ.get("MOODLE_SESSION", "")}
+COURSE = f"https://{HOST}/course/view.php?id="
+SESSION_ID = re.compile(r"[A-Za-z0-9,-]+")  # what PHP puts in a session id
+COOKIE = {"value": os.environ.get("MOODLE_SESSION", "").strip()}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -210,7 +212,7 @@ def chrome_cookies():
             for last, plain, enc in rows:
                 if plain:
                     value = plain
-                elif enc[:3] in (b"v10", b"v11"):
+                elif enc[:3] in (b"v10", b"v11") and len(enc) % 16 == 3:  # whole AES blocks, or the row is damaged
                     # v10 on Linux without a keyring uses the fixed password "peanuts"
                     k = chrome_key(name) if enc[:3] == b"v11" or platform.system() == "Darwin" else \
                         hashlib.pbkdf2_hmac("sha1", b"peanuts", b"saltysalt", 1, 16)
@@ -218,6 +220,8 @@ def chrome_cookies():
                         continue
                     raw = aes128_cbc_decrypt(k, b" " * 16, enc[3:])
                     if version >= 24:  # since Chrome 130 the value is prefixed with SHA-256 of the host
+                        if raw[:32] != hashlib.sha256(HOST.encode()).digest():  # wrong key, or not this cookie
+                            continue
                         raw = raw[32:]
                     value = raw.decode("utf-8", "replace")
                 else:
@@ -246,10 +250,13 @@ def course_page(url: str) -> str:
     def fetch():
         final, data = get(url)
         page = data.decode("utf-8", "replace")
-        return page if "/login/" not in final and "data-sectionname" in page else None
+        # still on the course: an expired session ends on the login page, a redirect may leave Virtuale
+        return page if final.startswith(COURSE) and "data-sectionname" in page else None
 
-    if not url.startswith(f"https://{HOST}/"):
-        sys.exit(f"ERRORE: {url} non è un corso di Virtuale: il link deve iniziare con https://{HOST}/.")
+    if not url.startswith(COURSE):
+        sys.exit(f"ERRORE: {url} non è la pagina di un corso di Virtuale: il link deve iniziare con {COURSE}")
+    if COOKIE["value"] and not SESSION_ID.fullmatch(COOKIE["value"]):  # an error would print it, so say nothing of it
+        sys.exit("ERRORE: MOODLE_SESSION non è un cookie di Moodle: va copiato solo il valore, lettere e cifre.")
     if COOKIE["value"]:
         page = fetch()
         if page is None:
@@ -257,7 +264,7 @@ def course_page(url: str) -> str:
                      "Rifai il login su Virtuale e passa il nuovo valore, oppure togli la variabile per usare il browser.")
         return page
     # a value decrypted with the wrong key is garbage that would not even fit in an HTTP header: skip it
-    found = sorted((c for c in [*chrome_cookies(), *firefox_cookies()] if re.fullmatch(r"[A-Za-z0-9,-]+", c[2])),
+    found = sorted((c for c in [*chrome_cookies(), *firefox_cookies()] if SESSION_ID.fullmatch(c[2])),
                    reverse=True)
     for _, where, value in found:
         COOKIE["value"] = value
