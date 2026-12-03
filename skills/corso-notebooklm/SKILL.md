@@ -9,7 +9,7 @@ Il risultato è un notebook NotebookLM che contiene il materiale ufficiale dell'
 
 ## Cosa chiedere all'utente
 
-Chiedi in una sola domanda solo quello che manca:
+Chiedi in una sola domanda solo quello che manca. Per le impostazioni proponi il valore consigliato, così all'utente basta confermare:
 
 | Cosa | Perché |
 |---|---|
@@ -18,7 +18,9 @@ Chiedi in una sola domanda solo quello che manca:
 | Anno accademico dell'esame | I corsi cambiano da un anno all'altro: si usa il materiale dell'edizione su cui l'utente viene esaminato, non per forza la più recente. |
 | Notebook | Uno esistente (nome o id) oppure uno da creare. |
 | Cartella dei video e, se c'è, l'elenco delle registrazioni | Le registrazioni di solito non sono su Virtuale e le scarica l'utente. Con l'elenco si controlla che non ne manchi nessuna. |
-| GPU del PC o Colab | Il PC è più veloce ma è occupato per un'ora o due, con le ventole al massimo. Colab lascia libero il PC. |
+| GPU del PC o Colab | Il PC è più veloce ma è occupato per un'ora o due, con le ventole al massimo. Colab lascia libero il PC, che dopo l'upload si può sospendere. |
+| Con Colab, la cartella di Google Drive per le trascrizioni | Colab ci salva ogni trascrizione appena è pronta: restano anche se il runtime si chiude, e da lì le scarichi. Proponi `corso-notebooklm/<nome della cartella del corso>`. |
+| Blocco della sospensione automatica | Con il blocco, la sospensione automatica non interrompe i comandi che hanno bisogno del PC acceso. Chiudere lo schermo del portatile sospende comunque. Proponi sì. |
 
 **Il cookie dà accesso a Virtuale come l'utente.** Passalo solo come variabile d'ambiente (`MOODLE_SESSION=…`) nei comandi. Non scriverlo in file, memorie o commit. Scade quando la sessione si chiude: se `virtuale.py` dice che la pagina non si apre, chiedi un cookie nuovo.
 
@@ -28,7 +30,7 @@ Chiedi in una sola domanda solo quello che manca:
 - **Il venv di Whisper** `~/.local/share/whisper-venv`, quello della skill trascrivi-audio. Se manca, dillo all'utente invece di reinstallarlo per conto tuo.
 - **Il server MCP di NotebookLM con login valido:** `server_info` deve dare `auth_status` uguale a `configured`, altrimenti l'utente esegue `nlm login`.
 - **`html2text`**, per convertire le pagine web.
-- **Per Colab**, il suo server MCP.
+- **Per Colab**, il suo server MCP e rclone con un remote di Google Drive, per scaricare le trascrizioni da Drive. `rclone listremotes --long` deve mostrare un remote di tipo `drive`. Se manca, chiedi all'utente di eseguire una volta `! rclone config create gdrive drive scope=drive.readonly >/dev/null`, che apre il browser per il login. Il `>/dev/null` evita che il token finisca nella conversazione.
 
 ## Cartelle
 
@@ -72,14 +74,7 @@ Lo script copia l'audio così com'è, senza perdita di qualità. Se una registra
 
 Indica sempre `--lang` con la lingua parlata nelle lezioni. Il riconoscimento automatico della lingua può sbagliare sul silenzio a inizio registrazione.
 
-**Il PC non deve andare in sospensione** per tutta la durata, anche con Colab, perché upload e download partono dal PC. Su Linux con systemd lancia in background due blocchi e fermali alla fine:
-
-```bash
-systemd-inhibit --what=sleep:idle --who=corso-notebooklm --why="Trascrizione" --mode=block sleep 43200
-systemd-inhibit --what=handle-lid-switch --who=corso-notebooklm --why="Trascrizione" --mode=block sleep 43200
-```
-
-Il secondo blocco serve perché abbassare lo schermo del portatile lo sospende anche con il primo attivo. Su altri sistemi chiedi all'utente di disattivare la sospensione.
+**Sospensione.** Se l'utente ha scelto il blocco, metti `systemd-inhibit --what=sleep:idle --who=corso-notebooklm --why=Trascrizione` davanti ai comandi che hanno bisogno del PC acceso: `trascrivi.sh` sulla GPU del PC e `colab_carica.sh` con Colab. La sospensione automatica non li interrompe e il blocco finisce da solo con il comando. Chiudere lo schermo del portatile sospende comunque il PC. Su sistemi senza systemd chiedi all'utente di non far sospendere il PC finché il comando non finisce.
 
 **Sulla GPU del PC:**
 1. Controlla `free -m`: la colonna "available" deve superare circa 5 GB, altrimenti chiedi di chiudere Chrome.
@@ -143,4 +138,4 @@ Riferisci all'utente:
 - le correzioni fatte e quelle lasciate in dubbio;
 - dove sono i file.
 
-Togli i blocchi della sospensione. Se hai usato Colab, ricorda all'utente di fermare la cella che tiene vivo il runtime e di chiudere il runtime (Runtime → Disconnetti ed elimina runtime), altrimenti continua a consumare unità di calcolo.
+Se hai usato Colab, ricorda all'utente di fermare la cella che tiene vivo il runtime e di chiudere il runtime (Runtime → Disconnetti ed elimina runtime), altrimenti continua a consumare unità di calcolo. Le trascrizioni restano anche nella cartella di Drive.

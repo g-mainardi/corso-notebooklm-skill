@@ -20,7 +20,9 @@ Skill per Claude Code che porta un corso universitario su NotebookLM. Parte dall
 - L'anno accademico con cui sostieni l'esame.
 - Il notebook NotebookLM, esistente o da creare.
 - La cartella con i video delle lezioni e, se c'è, il loro elenco.
-- Se trascrivere sulla GPU del PC o su Colab. Per Colab devi collegare tu una GPU dal notebook: Runtime → Cambia tipo di runtime.
+- Se trascrivere sulla GPU del PC o su Colab. Per Colab devi collegare tu una GPU dal notebook (Runtime → Cambia tipo di runtime) ed eseguire la cella che monta Google Drive, dove finiscono le trascrizioni. Dopo l'upload puoi sospendere il PC.
+- Con Colab, la cartella di Drive per le trascrizioni. Di solito va bene quella proposta.
+- Se bloccare la sospensione automatica mentre il PC lavora. Chiudere lo schermo sospende comunque.
 
 Prompt di esempio:
 
@@ -29,7 +31,7 @@ Prompt di esempio:
 ## Requisiti
 
 - ffmpeg, `html2text`, `pdftotext` (poppler).
-- Whisper large-v3 con faster-whisper nel venv `~/.local/share/whisper-venv` (skill trascrivi-audio) e una GPU NVIDIA. In alternativa il server MCP di Colab.
+- Whisper large-v3 con faster-whisper nel venv `~/.local/share/whisper-venv` (skill trascrivi-audio) e una GPU NVIDIA. In alternativa il server MCP di Colab e rclone con un remote di Google Drive (`rclone config create gdrive drive scope=drive.readonly >/dev/null`).
 - Il server MCP di NotebookLM (`notebooklm-mcp-cli`) con login fatto (`nlm login`).
 
 ## Installazione
