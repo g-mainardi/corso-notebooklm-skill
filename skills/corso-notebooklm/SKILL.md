@@ -36,6 +36,7 @@ Lavora nella cartella del corso. Se non esiste, creala in `~` con il nome del co
 - `materiale/`
 - `recordings_video/`
 - `recordings_audio/`
+- `audio_colab/`, solo con Colab: l'audio compresso per l'upload, da cancellare alla fine;
 - `transcripts/`, che contiene le trascrizioni grezze e non va mai modificata;
 - `transcripts_notebooklm/`
 - `corso.json`
@@ -70,6 +71,15 @@ Lo script copia l'audio così com'è, senza perdita di qualità. Se una registra
 ## 4. Trascrizione
 
 Indica sempre `--lang` con la lingua parlata nelle lezioni. Il riconoscimento automatico della lingua può sbagliare sul silenzio a inizio registrazione.
+
+**Il PC non deve andare in sospensione** per tutta la durata, anche con Colab, perché upload e download partono dal PC. Su Linux con systemd lancia in background due blocchi e fermali alla fine:
+
+```bash
+systemd-inhibit --what=sleep:idle --who=corso-notebooklm --why="Trascrizione" --mode=block sleep 43200
+systemd-inhibit --what=handle-lid-switch --who=corso-notebooklm --why="Trascrizione" --mode=block sleep 43200
+```
+
+Il secondo blocco serve perché abbassare lo schermo del portatile lo sospende anche con il primo attivo. Su altri sistemi chiedi all'utente di disattivare la sospensione.
 
 **Sulla GPU del PC:**
 1. Controlla `free -m`: la colonna "available" deve superare circa 5 GB, altrimenti chiedi di chiudere Chrome.
@@ -133,4 +143,4 @@ Riferisci all'utente:
 - le correzioni fatte e quelle lasciate in dubbio;
 - dove sono i file.
 
-Se hai usato Colab, ricorda all'utente di chiudere il runtime (Runtime → Disconnetti ed elimina runtime), altrimenti continua a consumare unità di calcolo.
+Togli i blocchi della sospensione. Se hai usato Colab, ricorda all'utente di fermare la cella che tiene vivo il runtime e di chiudere il runtime (Runtime → Disconnetti ed elimina runtime), altrimenti continua a consumare unità di calcolo.

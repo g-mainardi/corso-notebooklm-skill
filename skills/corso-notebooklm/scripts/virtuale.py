@@ -21,7 +21,8 @@ import urllib.request
 from pathlib import Path
 
 ITEM = re.compile(r'data-sectionname="([^"]*)"|modtype_(\w+)[^>]*?data-id="(\d+)".*?data-activityname="([^"]*)"', re.S)
-PLUGINFILE = re.compile(r'href="([^"]*/pluginfile\.php/[^"]+)"')
+# only the folder's own files: theme assets (favicon, CSS) are pluginfile links too
+FOLDERFILE = re.compile(r'href="([^"]*/pluginfile\.php/\d+/mod_folder/content/\d+/([^"?]+)[^"]*)"')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -89,8 +90,9 @@ def scarica(url: str, dest: Path, filters: list[str]) -> None:
                 save(f"{base}/mod/resource/view.php?id={cmid}&redirect=1", folder, fallback=name)
             elif kind == "folder":
                 _, data = get(f"{base}/mod/folder/view.php?id={cmid}")
-                for href in dict.fromkeys(PLUGINFILE.findall(data.decode("utf-8", "replace"))):
-                    save(html.unescape(href).split("?")[0], folder / safe(name))
+                for href, rel in dict.fromkeys(FOLDERFILE.findall(data.decode("utf-8", "replace"))):
+                    sub = [safe(urllib.parse.unquote(p)) for p in html.unescape(rel).split("/")[:-1]]
+                    save(html.unescape(href).split("?")[0], folder.joinpath(safe(name), *sub))
             elif kind == "page":
                 save(f"{base}/mod/page/view.php?id={cmid}", folder, f"{name}.html")
             elif kind == "url":
@@ -117,6 +119,9 @@ def demo() -> None:
             '<li class="activity url modtype_url" data-id="8"><div data-activityname="Repo">')
     assert list(activities(page)) == [("Slides & notes", "resource", "7", "M0 Intro"), ("Slides & notes", "url", "8", "Repo")]
     assert safe("Slides / Module 1") == "Slides - Module 1"
+    folder = ('<a href="https://x/pluginfile.php/9/mod_folder/content/0/sub/es%201.txt?forcedownload=1">'
+              '<link href="/pluginfile.php/1/theme_boost_union/additionalresources/0/fa.css">')
+    assert FOLDERFILE.findall(folder) == [("https://x/pluginfile.php/9/mod_folder/content/0/sub/es%201.txt?forcedownload=1", "sub/es%201.txt")]
 
 
 if __name__ == "__main__":

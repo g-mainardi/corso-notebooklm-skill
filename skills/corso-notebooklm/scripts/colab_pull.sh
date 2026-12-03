@@ -13,7 +13,13 @@ while true; do
   logs=$(for ((i = 0; i < N; i++)); do curl -sf -H "$H" "$U/files/content/log_w$i.txt" | sed "s/^/[w$i] /"; done)
   echo "$logs" | grep -E '^\[w[0-9]+\] (OK|ERRORE|FINE)|Traceback|Error' | while read -r l; do grep -qxF "$l" <<<"$seen" || echo "$l"; done
   seen="$logs"
-  for n in $(curl -sf -H "$H" "$U/api/contents/content/transcripts" | python3 -I -c "import sys,json,urllib.parse;[print(urllib.parse.quote(c['name'])) for c in json.load(sys.stdin)['content'] if c['name'].endswith('.txt')]"); do
+  if ! listing=$(curl -sf -H "$H" "$U/api/contents/content/transcripts"); then
+    # expired token or runtime gone: say it once, not on every poll
+    [ -n "${down:-}" ] || echo "ERRORE: il runtime non risponde (token scaduto o runtime chiuso): rinnova il token con list_runtimes"
+    down=1; sleep 30; continue
+  fi
+  down=""
+  for n in $(echo "$listing" | python3 -I -c "import sys,json,urllib.parse;[print(urllib.parse.quote(c['name'])) for c in json.load(sys.stdin)['content'] if c['name'].endswith('.txt')]"); do
     f="$DEST/$(python3 -I -c "import sys,urllib.parse;print(urllib.parse.unquote(sys.argv[1]))" "$n")"
     [ -s "$f" ] || { curl -sf -H "$H" "$U/files/content/transcripts/$n" -o "$f.part" && mv "$f.part" "$f" && echo "SCARICATO $(basename "$f")"; }
   done

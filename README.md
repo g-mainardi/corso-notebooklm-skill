@@ -59,7 +59,8 @@ skills/corso-notebooklm/
     ├── trascrivi.sh              # trascrizione sulla GPU del PC
     ├── trascrivi_batch.py        # faster-whisper batched, riprende da dove si era fermato
     ├── colab_upload.py           # upload sul runtime Colab
-    ├── colab_avvia.py            # gira su Colab: installa e avvia i processi
+    ├── colab_carica.sh           # comprime in Opus e carica le lezioni su Colab
+    ├── colab_avvia.py            # gira su Colab: installa e avvia la coda dei worker
     ├── colab_pull.sh             # segue i processi e scarica le trascrizioni
     ├── controlla.py              # completezza delle trascrizioni
     ├── parole_sospette.py        # parole fuori dizionario, candidate alla correzione
