@@ -1,0 +1,17 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: demo() of the scripts
+        working-directory: skills/corso-notebooklm/scripts
+        run: for f in virtuale controlla prepara_notebooklm hugo2md contenuto_pagina; do echo "== $f"; python3 -c "import $f; $f.demo()"; done
+      - name: shellcheck
+        run: shellcheck -S warning skills/corso-notebooklm/scripts/*.sh

@@ -69,7 +69,7 @@ skills/corso-notebooklm/
     └── prepara_notebooklm.py     # correzioni + intestazioni dai dati di corso.json
 ```
 
-Gli script Python con logica propria contengono un controllo `demo()` che parte a ogni esecuzione.
+Gli script Python con logica propria contengono un controllo `demo()` che parte a ogni esecuzione. La GitHub Action in `.github/workflows/test.yml` li lancia tutti, insieme a shellcheck, a ogni pull request e a ogni push su `main`.
 
 ## Contribuire
 
