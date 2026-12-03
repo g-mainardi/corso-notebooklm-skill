@@ -41,6 +41,7 @@ FOLDERFILE = re.compile(r'href="(https://virtuale\.unibo\.it/pluginfile\.php/\d+
 HOST = "virtuale.unibo.it"
 COURSE = f"https://{HOST}/course/view.php?id="
 SESSION_ID = re.compile(r"[A-Za-z0-9,-]+")  # what PHP puts in a session id
+ON_VIRTUALE = re.compile(rf"https://{re.escape(HOST)}/(?!login/)")  # where a download may end: not a login page
 COOKIE = {"value": os.environ.get("MOODLE_SESSION", "").strip()}
 
 
@@ -66,6 +67,11 @@ def opener(follow=True):
 
 def get(url):
     with opener().open(url, timeout=120) as r:
+        # a session that expires mid-run sends every request to a login page, whose HTML would be saved as material
+        # and then skipped by the next run as already there
+        if not ON_VIRTUALE.match(r.geturl()):
+            raise RuntimeError(f"Virtuale ha rimandato a {r.geturl().split('?')[0]}: sessione scaduta? "
+                               "Rifai il login su Virtuale e rilancia")
         return r.geturl(), r.read()
 
 
@@ -93,7 +99,9 @@ def save(url: str, dest_dir: Path, name: str | None = None, fallback: str = "pag
     if out.exists():
         return
     dest_dir.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(data)
+    part = out.with_name(out.name + ".part")  # a write cut short (disk full) must not leave a file the rerun skips
+    part.write_bytes(data)
+    part.replace(out)
     print(f"OK {out} ({len(data) / 1e6:.1f} MB)", flush=True)
 
 
@@ -248,7 +256,10 @@ def firefox_cookies():
 def course_page(url: str) -> str:
     """The course page; without MOODLE_SESSION, tries the browsers' cookies from the most recently used."""
     def fetch():
-        final, data = get(url)
+        try:
+            final, data = get(url)
+        except RuntimeError:  # sent to the login page: this cookie is not valid
+            return None
         page = data.decode("utf-8", "replace")
         # still on the course: an expired session ends on the login page, a redirect may leave Virtuale
         return page if final.startswith(COURSE) and "data-sectionname" in page else None
@@ -336,6 +347,9 @@ def demo() -> None:
     req = lambda url: MoodleCookie().https_request(urllib.request.Request(url)).has_header("Cookie")
     assert req(f"https://{HOST}/pluginfile.php/1") and not req(f"https://{HOST}.example.com/") \
         and not req("https://drive.google.com/x")
+    # an expired session ends on a login page, on Virtuale or off it: that HTML is not course material
+    assert ON_VIRTUALE.match(f"https://{HOST}/pluginfile.php/1/a.pdf") and not ON_VIRTUALE.match(f"https://{HOST}/login/index.php") \
+        and not ON_VIRTUALE.match("https://idp.unibo.it/adfs/ls/") and not ON_VIRTUALE.match(f"https://{HOST}.example.com/")
 
 
 if __name__ == "__main__":

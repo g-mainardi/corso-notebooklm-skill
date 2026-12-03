@@ -2,6 +2,7 @@
 
 usage: python3 -I hugo2md.py REPO PAGE.md OUT.md "Title" "Source URL"
 """
+import os
 import re
 import sys
 from pathlib import Path
@@ -47,7 +48,9 @@ def convert(repo: Path, page: Path) -> str:
             return ""  # reusable headers/footers: authors, print link, "thanks"
         if name == "code":
             rel = a["path"]
-            f = next((p for p in (repo / rel, page.parent / rel) if p.exists()), None)
+            # only files of the repo: an absolute path, ../ or a symlink out of it would upload a file of this PC
+            f = next((p for p in (repo / rel, page.parent / rel)
+                      if p.exists() and p.resolve().is_relative_to(repo.resolve())), None)
             if f is None:
                 return f"[code: {rel}]"
             lines = f.read_text(encoding="utf-8").splitlines()
@@ -82,10 +85,16 @@ def demo():
         Path(d, "layouts/shortcodes/gc.html").write_text('<a href="mailto:x">Giovanni Ciatto</a>\n')
         Path(d, "layouts/shortcodes/academic_year.html").write_text("A.Y. 2024/2025")
         Path(d, "layouts/shortcodes/col.html").write_text("<div>{{ .Inner }}</div>")
+        # the repo is someone else's: a code path out of it must not put a file of this PC in the notebook
+        me = Path(__file__).resolve()
+        Path(d, "x.py").write_text("a = 1\nb = 2\n")
+        p.write_text(p.read_text() + ' {{< code path="x.py" from="2" >}} {{< code path="%s" >}} {{< code path="%s" >}}'
+                     % (me, os.path.relpath(me, d)), encoding="utf-8")
         r = convert(Path(d), p)
     assert "[Figure: Sockets]" in r and "Giovanni Ciatto" in r and "```plantuml\nA->B\n```" in r, r
     assert "blob/master/x/y.py" in r and "title=" not in r, r
     assert "A.Y. 2024/2025" in r and "Inner" not in r, r
+    assert "```python\n# x.py\nb = 2\n```" in r and "Flatten Hugo" not in r and f"[code: {me}]" in r, r
 
 
 if __name__ == "__main__":

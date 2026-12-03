@@ -21,7 +21,9 @@ def problems(lines: list[str], audio_seconds: float) -> list[str]:
             texts.append(m[3].strip())
     if not times:
         return ["nessuna riga trascritta"]
-    if audio_seconds - times[-1] > 300:
+    if not audio_seconds:  # ffprobe failed: the check below would pass a transcript cut short
+        out.append("durata dell'audio non letta (ffprobe): controlla a mano che la trascrizione arrivi alla fine")
+    elif audio_seconds - times[-1] > 300:
         out.append(f"finisce a {times[-1] // 60} min su {audio_seconds / 60:.0f}")
     out += [f"silenzio di {(b - a) // 60} min dopo {a // 60}:{a % 60:02d}" for a, b in zip(times, times[1:]) if b - a > 180]
     out += [f"riga ripetuta a {times[i] // 60} min: {texts[i][:60]!r}" for i in range(len(texts) - 2)
@@ -34,6 +36,8 @@ def demo() -> None:
     assert problems(ok, 300) == []
     bad = ["[00:00] a", "[00:05] x", "[00:09] x", "[00:12] x", "[10:00] b"]
     assert problems(bad, 3600) == ["finisce a 10 min su 60", "silenzio di 9 min dopo 0:12", "riga ripetuta a 0 min: 'x'"]
+    # ffprobe failed: the end of the transcript cannot be checked, so say so instead of passing it
+    assert problems(ok, 0) == ["durata dell'audio non letta (ffprobe): controlla a mano che la trascrizione arrivi alla fine"]
 
 
 if __name__ == "__main__":

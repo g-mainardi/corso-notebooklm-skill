@@ -41,7 +41,17 @@ def build(cfg: dict, stem: str, body: str) -> tuple[str, str, int]:
     body, n = fix(body, cfg["correzioni"])
     head = HEADER.format(corso=cfg["corso"], registrazione=stem, docente=cfg["docenti"][lez["docente"]],
                          argomento=lez["argomento"], slide=lez.get("slide") or "nessuna", chi_e_chi=cfg["chi_e_chi"])
-    return lez["nome"] + ".txt", head + body, n
+    return re.sub(r"[/\\]", "-", lez["nome"]) + ".txt", head + body, n
+
+
+def build_all(cfg: dict, transcripts: dict[str, str]) -> list[tuple[str, str, int]]:
+    """Every file in memory before writing any: a lesson missing from cfg, or two with the same output name, stops
+    the script with nothing written."""
+    out = [build(cfg, stem, body) for stem, body in transcripts.items()]
+    names = [n.casefold() for n, _, _ in out]  # macOS file names ignore case
+    if dup := sorted({n for n, _, _ in out if names.count(n.casefold()) > 1}):
+        sys.exit(f"ERRORE: in corso.json più lezioni hanno lo stesso nome e una sovrascriverebbe l'altra: {dup}")
+    return out
 
 
 def demo() -> None:
@@ -51,17 +61,31 @@ def demo() -> None:
     name, text, n = build(cfg, "L1", "[00:00] Professor Rosi explains PAXS.\n")
     assert name == "Lezione 1 - Rossi - Consenso.txt" and n == 2
     assert text.endswith("[00:00] Professor Rossi explains Paxos.\n") and "Slide di riferimento (fonti di questo notebook): nessuna" in text
+    # a "/" in the name (TCP/IP, I/O) is not a folder
+    slash = dict(cfg, lezioni={"L1": dict(cfg["lezioni"]["L1"], nome="Lezione 1 - TCP/IP")})
+    assert build_all(slash, {"L1": ""})[0][0] == "Lezione 1 - TCP-IP.txt"
+    # two lessons with the same output name: one would overwrite the other, so nothing is written
+    twice = dict(cfg, lezioni={"L1": cfg["lezioni"]["L1"], "L2": dict(cfg["lezioni"]["L1"], nome="lezione 1 - rossi - consenso")})
+    try:
+        build_all(twice, {"L1": "", "L2": ""})
+    except SystemExit as e:
+        assert "Lezione 1 - Rossi - Consenso" in str(e), e
+    else:
+        raise AssertionError("duplicate output names must stop the script")
 
 
 if __name__ == "__main__":
     demo()
     cfg = json.loads(Path(sys.argv[1]).read_text())
     src, out = Path(sys.argv[2]), Path(sys.argv[3])
+    files = build_all(cfg, {t.stem: t.read_text() for t in sorted(src.glob("*.txt"))})
     out.mkdir(parents=True, exist_ok=True)
     total = 0
-    for t in sorted(src.glob("*.txt")):
-        name, text, n = build(cfg, t.stem, t.read_text())
+    for name, text, n in files:
         (out / name).write_text(text)
         total += n
         print(f"{n:3d} correzioni  {name}")
     print(f"{total} correzioni in tutto, file in {out}")
+    # a lesson renamed in corso.json leaves its old file behind, and the upload loop would add it as a second source
+    if old := sorted({p.name for p in out.glob("*.txt")} - {name for name, _, _ in files}):
+        print(f"ATTENZIONE: in {out} ci sono file che questa configurazione non produce, toglili prima del caricamento: {old}")
