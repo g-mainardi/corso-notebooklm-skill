@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Remove the worktree of a branch and delete the branch, locally and on origin.
+# Asks for confirmation if the branch has commits not in origin/main; stops first if open PRs use it.
+# Usage: scripts/remove-worktree.sh <branch>   e.g. scripts/remove-worktree.sh colab-retry
+set -euo pipefail
+
+branch=${1:-}
+[[ -n $branch ]] || { echo "usage: $0 <branch>   e.g. $0 colab-retry" >&2; exit 1; }
+
+warn() { echo "warning: $*" >&2; }
+repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+has() { git -C "$repo" rev-parse -q --verify "$1" >/dev/null; }
+
+git -C "$repo" fetch --prune origin
+local_ref=refs/heads/$branch remote_ref=refs/remotes/origin/$branch
+dir=$(git -C "$repo" worktree list --porcelain |
+  awk -v b="branch $local_ref" '/^worktree /{w=substr($0, 10)} $0 == b {print w}')
+
+# Report what exists and whether it is merged into origin/main.
+unmerged=0
+for ref in "$local_ref" "$remote_ref"; do
+  name=${ref#refs/remotes/} name=${name/#refs\/heads\//local }
+  if ! has "$ref"; then
+    warn "$name not found: nothing to delete"
+  elif git -C "$repo" merge-base --is-ancestor "$ref" origin/main; then
+    warn "$name is merged into origin/main"
+  else
+    warn "$name has $(git -C "$repo" rev-list --count "origin/main..$ref") commit(s) not in origin/main"
+    unmerged=1
+  fi
+done
+[[ -n $dir ]] && warn "worktree of $branch: $dir" || warn "no worktree has $branch checked out"
+
+# GitHub closes the open PRs that come from or go into a deleted branch: stop before touching anything.
+if has "$remote_ref"; then
+  fmt='.[] | "  #\(.number) \(.headRefName) → \(.baseRefName)"'
+  prs=$(gh pr list --head "$branch" --json number,headRefName,baseRefName -q "$fmt" &&
+    gh pr list --base "$branch" --json number,headRefName,baseRefName -q "$fmt")
+  if [[ -n $prs ]]; then
+    printf '%s has open PRs, which GitHub would close if it were deleted:\n%s\n' "$branch" "$prs" >&2
+    echo "Retarget them (gh pr edit <n> --base main) or close them first. Nothing was removed." >&2
+    exit 1
+  fi
+fi
+
+if ((unmerged)); then
+  read -rp "Those commits will be lost. Delete anyway? [y/N] " answer || true
+  [[ $answer == [yY] ]] || { echo "Aborted." >&2; exit 1; }
+fi
+
+# git refuses to remove a worktree with uncommitted or untracked files: commit, stash or delete them first.
+[[ -n $dir ]] && git -C "$repo" worktree remove "$dir"
+has "$local_ref" && git -C "$repo" branch -D "$branch"
+has "$remote_ref" && git -C "$repo" push origin --delete "$branch"
+echo "Done."

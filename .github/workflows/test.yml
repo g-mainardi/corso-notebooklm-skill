@@ -16,4 +16,4 @@ jobs:
       - name: activities() on real Virtuale pages
         run: python3 -I tests/test_virtuale.py
       - name: shellcheck
-        run: shellcheck -S warning skills/corso-notebooklm/scripts/*.sh
+        run: shellcheck -S warning skills/corso-notebooklm/scripts/*.sh scripts/*.sh
