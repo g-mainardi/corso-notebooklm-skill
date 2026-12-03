@@ -11,12 +11,14 @@ scarica saves files (resource) and folder contents in DEST/<section>/, pages (pa
 
 Authentication is the MoodleSession cookie of a browser where the user is logged in to Virtuale. It is taken from
 the MOODLE_SESSION environment variable if set, otherwise read from the browsers on this computer: every Chrome,
-Chromium, Brave, Edge and Firefox profile is searched, the candidates are tried from the most recently used and
-the first one that opens the course page wins. Chrome cookies are decrypted with the key in the system keyring
-(GNOME keyring/KWallet through secret-tool on Linux, the Keychain on macOS, which may ask for permission); on
-Windows Chrome encrypts them so that only Chrome can read them, so there use Firefox or MOODLE_SESSION.
-The cookie gives the same access as the user's session: it is kept in memory only, never printed or written.
+Chromium, Brave, Edge and Firefox profile is searched (Flatpak installs included), the candidates are tried from
+the most recently used and the first one that opens the course page wins. Chrome cookies are decrypted with the key
+in the system keyring (the Secret Service, e.g. GNOME Keyring, through secret-tool on Linux; the Keychain on macOS,
+which may ask for permission); on Windows Chrome encrypts them so that only Chrome can read them, so there use
+Firefox or MOODLE_SESSION. The cookie gives the same access as the user's session: it is kept in memory only, never
+printed or written, and sent only to https://virtuale.unibo.it, redirects included.
 """
+import functools
 import glob
 import hashlib
 import html
@@ -45,10 +47,18 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class MoodleCookie(urllib.request.BaseHandler):
+    """The session cookie on every request to Virtuale over https, redirects included, and on no other."""
+    def https_request(self, req):
+        if req.full_url.startswith(f"https://{HOST}/"):
+            req.add_unredirected_header("Cookie", f"MoodleSession={COOKIE['value']}")
+        return req
+
+
 def opener(follow=True):
-    handlers = [] if follow else [NoRedirect]
+    handlers = [MoodleCookie] if follow else [MoodleCookie, NoRedirect]
     o = urllib.request.build_opener(*handlers)
-    o.addheaders = [("Cookie", f"MoodleSession={COOKIE['value']}"), ("User-Agent", "Mozilla/5.0")]
+    o.addheaders = [("User-Agent", "Mozilla/5.0")]
     return o
 
 
@@ -91,26 +101,12 @@ def _sbox() -> bytes:
     """The AES S-box, computed (multiplicative inverse in GF(2^8), then the affine map) instead of pasted."""
     out = []
     for x in range(256):
-        inv = next((y for y in range(1, 256) if _gmul(x, y) == 1), 0)
+        inv = next((y for y in range(1, 256) if mul(x, y) == 1), 0)
         b = inv
         for k in range(1, 5):
             b ^= ((inv << k) | (inv >> (8 - k))) & 0xFF
         out.append(b ^ 0x63)
     return bytes(out)
-
-
-def _gmul(a: int, b: int) -> int:
-    r = 0
-    while b:
-        if b & 1:
-            r ^= a
-        a = ((a << 1) ^ 0x11B) if a & 0x80 else a << 1
-        b >>= 1
-    return r
-
-
-SBOX = _sbox()
-INV = bytes(SBOX.index(i) for i in range(256))
 
 
 def xt(b: int) -> int:
@@ -124,6 +120,10 @@ def mul(b: int, n: int) -> int:
             r ^= b
         b, n = xt(b), n >> 1
     return r
+
+
+SBOX = _sbox()
+INV = bytes(SBOX.index(i) for i in range(256))
 
 
 def aes128_cbc_decrypt(key: bytes, iv: bytes, data: bytes) -> bytes:
@@ -155,11 +155,18 @@ def aes128_cbc_decrypt(key: bytes, iv: bytes, data: bytes) -> bytes:
     return out[:-out[-1]] if out and 1 <= out[-1] <= 16 else out
 
 
-def open_db(path: str) -> sqlite3.Connection:
-    """Read-only and without locks, so it works while the browser is open; nothing is copied."""
-    return sqlite3.connect(f"file:{urllib.parse.quote(path)}?immutable=1", uri=True)
+def query(path: str, sql: str, *args) -> list:
+    """Reads the database in place, read-only, nothing copied. mode=ro also sees the WAL, where Firefox keeps a fresh
+    login until its next checkpoint; immutable=1 takes no lock but skips the WAL, for a database the browser locked."""
+    def run(mode):
+        return sqlite3.connect(f"file:{urllib.parse.quote(path)}?{mode}", uri=True, timeout=0).execute(sql, args).fetchall()
+    try:
+        return run("mode=ro")
+    except sqlite3.OperationalError:
+        return run("immutable=1")
 
 
+@functools.cache  # asked only for a cookie that needs it: on macOS each lookup can show a Keychain prompt
 def chrome_key(name: str) -> bytes | None:
     """The key that encrypts the cookies of one Chromium browser, from the system keyring."""
     if platform.system() == "Darwin":
@@ -181,24 +188,23 @@ def chrome_cookies():
     """(last use, browser, value) of MoodleSession in every Chromium profile."""
     home = os.path.expanduser("~")
     if platform.system() == "Darwin":
-        roots = {"Chrome": "Library/Application Support/Google/Chrome", "Chromium": "Library/Application Support/Chromium",
-                 "Brave": "Library/Application Support/BraveSoftware/Brave-Browser",
-                 "Microsoft Edge": "Library/Application Support/Microsoft Edge"}
-    else:
-        roots = {"Chrome": ".config/google-chrome", "Chromium": ".config/chromium",
-                 "Brave": ".config/BraveSoftware/Brave-Browser", "Microsoft Edge": ".config/microsoft-edge"}
-    for name, root in roots.items():
-        dbs = [d for p in ("Default", "Profile *") for c in ("Cookies", "Network/Cookies")
-               for d in glob.glob(os.path.join(home, root, p, c))]
-        if not dbs:
-            continue
-        key = chrome_key(name)
-        for db in dbs:
+        roots = [("Chrome", "Library/Application Support/Google/Chrome"), ("Chromium", "Library/Application Support/Chromium"),
+                 ("Brave", "Library/Application Support/BraveSoftware/Brave-Browser"),
+                 ("Microsoft Edge", "Library/Application Support/Microsoft Edge")]
+    else:  # native, then Flatpak
+        roots = [("Chrome", ".config/google-chrome"), ("Chromium", ".config/chromium"),
+                 ("Brave", ".config/BraveSoftware/Brave-Browser"), ("Microsoft Edge", ".config/microsoft-edge"),
+                 ("Chrome", ".var/app/com.google.Chrome/config/google-chrome"),
+                 ("Chromium", ".var/app/org.chromium.Chromium/config/chromium"),
+                 ("Brave", ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser"),
+                 ("Microsoft Edge", ".var/app/com.microsoft.Edge/config/microsoft-edge")]
+    for name, root in roots:
+        for db in [d for p in ("Default", "Profile *") for c in ("Cookies", "Network/Cookies")
+                   for d in glob.glob(os.path.join(home, root, p, c))]:
             try:
-                c = open_db(db)
-                version = int((c.execute("SELECT value FROM meta WHERE key='version'").fetchone() or [0])[0])
-                rows = c.execute("SELECT last_access_utc, value, encrypted_value FROM cookies "
-                                 "WHERE host_key=? AND name='MoodleSession'", (HOST,)).fetchall()
+                version = int((query(db, "SELECT value FROM meta WHERE key='version'") or [[0]])[0][0])
+                rows = query(db, "SELECT last_access_utc, value, encrypted_value FROM cookies "
+                                 "WHERE host_key=? AND name='MoodleSession'", HOST)
             except sqlite3.Error:
                 continue
             for last, plain, enc in rows:
@@ -206,7 +212,7 @@ def chrome_cookies():
                     value = plain
                 elif enc[:3] in (b"v10", b"v11"):
                     # v10 on Linux without a keyring uses the fixed password "peanuts"
-                    k = key if enc[:3] == b"v11" or platform.system() == "Darwin" else \
+                    k = chrome_key(name) if enc[:3] == b"v11" or platform.system() == "Darwin" else \
                         hashlib.pbkdf2_hmac("sha1", b"peanuts", b"saltysalt", 1, 16)
                     if k is None:
                         continue
@@ -216,17 +222,19 @@ def chrome_cookies():
                     value = raw.decode("utf-8", "replace")
                 else:
                     continue
-                yield last / 1e6 - 11644473600, f"{name} ({os.path.basename(os.path.dirname(db))})", value
+                profile = os.path.relpath(db, os.path.join(home, root)).split(os.sep)[0]
+                yield last / 1e6 - 11644473600, f"{name} ({profile})", value
 
 
 def firefox_cookies():
     home = os.path.expanduser("~")
-    roots = [".mozilla/firefox", "snap/firefox/common/.mozilla/firefox", ".var/app/org.mozilla.firefox/.mozilla/firefox",
+    roots = [".mozilla/firefox", ".config/mozilla/firefox",  # the second since Firefox 147
+             ".var/app/org.mozilla.firefox/.mozilla/firefox", ".var/app/org.mozilla.firefox/config/mozilla/firefox",
+             "snap/firefox/common/.mozilla/firefox",
              "Library/Application Support/Firefox/Profiles", "AppData/Roaming/Mozilla/Firefox/Profiles"]
     for db in (d for r in roots for d in glob.glob(os.path.join(home, r, "*", "cookies.sqlite"))):
         try:
-            rows = open_db(db).execute("SELECT lastAccessed, value FROM moz_cookies WHERE host=? AND "
-                                       "name='MoodleSession'", (HOST,)).fetchall()
+            rows = query(db, "SELECT lastAccessed, value FROM moz_cookies WHERE host=? AND name='MoodleSession'", HOST)
         except sqlite3.Error:
             continue
         for last, value in rows:
@@ -240,13 +248,17 @@ def course_page(url: str) -> str:
         page = data.decode("utf-8", "replace")
         return page if "/login/" not in final and "data-sectionname" in page else None
 
+    if not url.startswith(f"https://{HOST}/"):
+        sys.exit(f"ERRORE: {url} non è un corso di Virtuale: il link deve iniziare con https://{HOST}/.")
     if COOKIE["value"]:
         page = fetch()
         if page is None:
             sys.exit("ERRORE: la pagina del corso non si apre con MOODLE_SESSION: il cookie è scaduto o sbagliato. "
                      "Rifai il login su Virtuale e passa il nuovo valore, oppure togli la variabile per usare il browser.")
         return page
-    found = sorted([*chrome_cookies(), *firefox_cookies()], reverse=True)
+    # a value decrypted with the wrong key is garbage that would not even fit in an HTTP header: skip it
+    found = sorted((c for c in [*chrome_cookies(), *firefox_cookies()] if re.fullmatch(r"[A-Za-z0-9,-]+", c[2])),
+                   reverse=True)
     for _, where, value in found:
         COOKIE["value"] = value
         page = fetch()
@@ -255,8 +267,8 @@ def course_page(url: str) -> str:
             return page
     COOKIE["value"] = ""
     sys.exit(f"ERRORE: nessun login valido su Virtuale nei browser ({len(found)} cookie provati). Apri "
-             f"https://{HOST} in Chrome o Firefox, fai il login se serve, aspetta una ventina di secondi (il browser salva i cookie su disco "
-             "con un po' di ritardo) e rilancia; in alternativa passa MOODLE_SESSION.")
+             f"https://{HOST} in Chrome o Firefox, fai il login se serve, aspetta mezzo minuto (Chrome salva i cookie su disco "
+             "ogni 30 secondi) e rilancia; in alternativa passa MOODLE_SESSION.")
 
 
 def scarica(url: str, dest: Path, filters: list[str]) -> None:
@@ -313,6 +325,10 @@ def demo() -> None:
     assert aes128_cbc_decrypt(k, sp, bytes.fromhex(
         "599dba60e1d73f54c941d799b5d985c015520624158d6fca5dfb7d8d5d9813adabd0289acb4737e96eb338607bbd8e13")) == \
         b"MoodleSession-valore-di-prova-lungo-abc123"
+    # the cookie goes only to Virtuale over https, not to a look-alike host nor to where a redirect points
+    req = lambda url: MoodleCookie().https_request(urllib.request.Request(url)).has_header("Cookie")
+    assert req(f"https://{HOST}/pluginfile.php/1") and not req(f"https://{HOST}.example.com/") \
+        and not req("https://drive.google.com/x")
 
 
 if __name__ == "__main__":

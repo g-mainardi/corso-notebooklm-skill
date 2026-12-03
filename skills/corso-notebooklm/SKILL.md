@@ -24,7 +24,7 @@ Chiedi in una sola domanda solo quello che manca. Per le impostazioni proponi il
 
 **Il login.** `virtuale.py` cerca il cookie `MoodleSession` in tutti i profili di Chrome, Chromium, Brave, Edge e Firefox. Prova i cookie dal più recente e usa il primo che apre la pagina del corso. Il cookie resta in memoria: non viene stampato né scritto.
 - I cookie di Chrome sono cifrati con una chiave del portachiavi di sistema. Su Linux lo script la legge con `secret-tool`; su macOS dal Portachiavi, che può chiedere il permesso all'utente.
-- Se dice che non trova un login valido, chiedi all'utente di aprire Virtuale nel browser, rifare il login se serve, aspettare qualche secondo (il browser salva i cookie su disco con un po' di ritardo) e poi rilancia.
+- Se dice che non trova un login valido, chiedi all'utente di aprire Virtuale nel browser, rifare il login se serve, aspettare mezzo minuto (Chrome salva i cookie su disco ogni 30 secondi) e poi rilancia.
 - Su Windows Chrome cifra i cookie in modo che solo Chrome li legga: lì serve Firefox, oppure il cookie a mano.
 - **Cookie a mano**, se l'utente lo passa o se il browser non funziona: si trova in F12 → Applicazione/Archiviazione → Cookie → `virtuale.unibo.it` → `MoodleSession`. Dà accesso a Virtuale come l'utente: passalo solo come variabile d'ambiente (`MOODLE_SESSION=…`) nei comandi e non scriverlo in file, memorie o commit. Ha la precedenza sul browser.
 
