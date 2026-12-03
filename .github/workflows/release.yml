@@ -1,0 +1,19 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: the checks of the CI, as in the pre-push hook
+        run: sh .githooks/pre-push
+      - name: zip with only the skill folder
+        run: git archive --format=zip --prefix=corso-notebooklm/ -o corso-notebooklm.zip HEAD:skills/corso-notebooklm
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" corso-notebooklm.zip --generate-notes

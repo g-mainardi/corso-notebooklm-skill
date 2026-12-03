@@ -36,14 +36,21 @@ Prompt di esempio:
 
 ## Installazione
 
-Come skill personale:
+Dall'ultima release, che contiene solo la cartella della skill, senza test e file del repository:
+
+```bash
+curl -fLo /tmp/corso-notebooklm.zip https://github.com/g-mainardi/corso-notebooklm-skill/releases/latest/download/corso-notebooklm.zip
+unzip -o /tmp/corso-notebooklm.zip -d ~/.claude/skills/
+```
+
+Oppure come plugin di Claude Code: `/plugin marketplace add g-mainardi/corso-notebooklm-skill`, poi `/plugin install corso-notebooklm@corso-notebooklm`.
+
+Per lavorare sulla skill, dal clone del repository:
 
 ```bash
 ln -s ~/corso-notebooklm-skill/skills/corso-notebooklm ~/.agents/skills/corso-notebooklm
 ln -s ../../.agents/skills/corso-notebooklm ~/.claude/skills/corso-notebooklm
 ```
-
-Oppure come plugin: `/plugin marketplace add ~/corso-notebooklm-skill`, poi `/plugin install corso-notebooklm@corso-notebooklm`.
 
 ## Struttura
 
@@ -80,5 +87,7 @@ I titoli dei commit seguono [Conventional Commits](https://www.conventionalcommi
 I commit su `main` devono essere firmati: il ruleset rifiuta quelli senza una firma verificata. Il pulsante "Rebase and merge" di GitHub e `gh pr merge --rebase` ricreano i commit senza firma, quindi le pull request si uniscono in locale, sempre in fast-forward, mai con un commit di merge o uno squash, con `scripts/ff-merge.sh [N]` (senza numero prende la PR del branch corrente). Lo script fa il rebase del branch su `main`; se il branch ha un commit senza firma, li ricrea tutti firmati con la tua chiave, e gli autori restano. Se il rebase ha spostato il branch, fa il force push e si ferma: lo rilanci quando la CI è di nuovo verde. Altrimenti controlla la CI e fa `git push origin <branch>:main`, poi sposta su `main` le PR aperte che avevano il branch come base.
 
 Il push su `main` passa solo se è esattamente la testa di una PR con la CI verde. Se la PR viene da un fork che non permette le modifiche dei maintainer, apri una PR tua con i commit firmati e chiudi l'originale.
+
+Per pubblicare una versione basta un tag su un commit di `main`: `git fetch && git tag v1.0.0 origin/main && git push origin v1.0.0`. La GitHub Action in `.github/workflows/release.yml` rilancia i controlli di `.githooks/pre-push` e crea la release con allegato `corso-notebooklm.zip`, che contiene solo la cartella della skill.
 
 Per lavorare su più branch insieme, per esempio con più sessioni di Claude Code in parallelo, ogni branch può avere la sua cartella come git worktree. `scripts/new-worktree.sh <branch>` crea `../corso-notebooklm-skill-<branch>` sul branch, preso in locale o da origin se esiste, altrimenti nuovo da `origin/main`. `scripts/remove-worktree.sh <branch>` toglie il worktree e cancella il branch in locale e su origin: chiede conferma se il branch ha commit che non sono in `main`, e si ferma se una PR aperta parte da lì o ci arriva. La skill installata con i link simbolici punta al clone principale, quindi in un worktree `/corso-notebooklm` gira nella versione del clone principale, non in quella del branch.
