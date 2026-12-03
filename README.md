@@ -16,7 +16,7 @@ Skill per Claude Code che porta un corso universitario su NotebookLM. Parte dall
 ## Cosa serve passare
 
 - Il link del corso su Virtuale (`https://virtuale.unibo.it/course/view.php?id=…`).
-- Il login su Virtuale in Chrome o Firefox: lo script prende da lì il cookie di sessione, senza copiarlo da nessuna parte. Su Windows con Chrome, o se preferisci, puoi passare a mano il cookie `MoodleSession` (F12 → Applicazione/Archiviazione → Cookie → `virtuale.unibo.it`): dà accesso a Virtuale con il tuo account, quindi trattalo come una password.
+- Il login su Virtuale in Chrome o Firefox, fatto da poco: lo script prende da lì il cookie di sessione, senza copiarlo da nessuna parte. La sessione scade, quindi prima di cominciare apri Virtuale nel browser, rifai il login se te lo chiede e aspetta mezzo minuto (Chrome salva i cookie su disco ogni 30 secondi). Su Windows con Chrome, o se preferisci, puoi passare a mano il cookie `MoodleSession` (F12 → Applicazione/Archiviazione → Cookie → `virtuale.unibo.it`): dà accesso a Virtuale con il tuo account, quindi trattalo come una password.
 - L'anno accademico con cui sostieni l'esame.
 - Il notebook NotebookLM, esistente o da creare.
 - La cartella con i video delle lezioni e, se c'è, il loro elenco.

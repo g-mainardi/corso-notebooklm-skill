@@ -14,7 +14,7 @@ Chiedi in una sola domanda solo quello che manca. Per le impostazioni proponi il
 | Cosa | Perché |
 |---|---|
 | Link del corso su Virtuale (`https://virtuale.unibo.it/course/view.php?id=…`) | Da qui si ricava tutto il materiale. |
-| Login su Virtuale in Chrome o Firefox | `virtuale.py` prende da solo il cookie di sessione dal browser: basta che l'utente abbia aperto Virtuale con il login fatto. Non serve chiedere il cookie. |
+| Login su Virtuale in Chrome o Firefox | `virtuale.py` prende da solo il cookie di sessione dal browser, quindi non serve chiedere il cookie. Serve però una sessione ancora valida, e la sessione di Virtuale scade: nella stessa domanda di' all'utente che, prima di cominciare, deve aprire Virtuale in Chrome o Firefox, rifare il login se lo chiede e aspettare mezzo minuto, perché Chrome salva i cookie su disco solo ogni 30 secondi. Un login di ieri di solito non basta più. |
 | Anno accademico dell'esame | I corsi cambiano da un anno all'altro: si usa il materiale dell'edizione su cui l'utente viene esaminato, non per forza la più recente. |
 | Notebook | Uno esistente (nome o id) oppure uno da creare. |
 | Cartella dei video e, se c'è, l'elenco delle registrazioni | Le registrazioni di solito non sono su Virtuale e le scarica l'utente. Con l'elenco si controlla che non ne manchi nessuna. |
