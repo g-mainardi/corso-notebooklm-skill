@@ -71,6 +71,8 @@ skills/corso-notebooklm/
 
 Gli script Python con logica propria contengono un controllo `demo()` che parte a ogni esecuzione. La GitHub Action in `.github/workflows/test.yml` li lancia tutti, insieme a shellcheck, a ogni pull request e a ogni push su `main`.
 
+`tests/test_virtuale.py` confronta le attività che `virtuale.py` legge con una regex con quelle trovate da un parser HTML, su pagine vere di Virtuale in `tests/pagine/`. Se il download sembra sbagliato, per esempio dopo un aggiornamento di Moodle, lancialo su una pagina del corso appena salvata: `python3 -I tests/test_virtuale.py PAGINA.html`. Per aggiungerla ai test riducila prima con `--riduci`, che tiene solo i tag della struttura e toglie testo, link e dati personali: il repository è pubblico.
+
 ## Contribuire
 
 Le pull request si uniscono a `main` sempre con rebase (`gh pr merge --rebase`), mai con un commit di merge o uno squash.

@@ -13,5 +13,7 @@ jobs:
       - name: demo() of the scripts
         working-directory: skills/corso-notebooklm/scripts
         run: for f in virtuale controlla prepara_notebooklm hugo2md contenuto_pagina; do echo "== $f"; python3 -c "import $f; $f.demo()"; done
+      - name: activities() on real Virtuale pages
+        run: python3 -I tests/test_virtuale.py
       - name: shellcheck
         run: shellcheck -S warning skills/corso-notebooklm/scripts/*.sh
