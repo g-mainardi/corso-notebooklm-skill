@@ -6,7 +6,7 @@ Skill per Claude Code che porta un corso universitario su NotebookLM. Parte dall
 
 ## Cosa fa
 
-1. **Materiale.** Scarica il materiale da Virtuale con il cookie `MoodleSession` dell'utente. Quando esistono, preferisce i sorgenti ai PDF: slide Hugo e pagine wiki convertite in Markdown.
+1. **Materiale.** Scarica il materiale da Virtuale usando il login che hai già nel browser. Quando esistono, preferisce i sorgenti ai PDF: slide Hugo e pagine wiki convertite in Markdown.
 2. **Audio.** Estrae l'audio dai video senza ricodificarlo e alza il volume delle registrazioni troppo basse.
 3. **Trascrizione.** Trascrive con Whisper large-v3 in modalità batched, sulla GPU del PC o su Colab.
 4. **Controllo.** Verifica che le trascrizioni siano complete: nessun file mancante, nessun buco, nessuna frase ripetuta in loop.
@@ -16,7 +16,7 @@ Skill per Claude Code che porta un corso universitario su NotebookLM. Parte dall
 ## Cosa serve passare
 
 - Il link del corso su Virtuale (`https://virtuale.unibo.it/course/view.php?id=…`).
-- Il cookie `MoodleSession`: lo trovi dopo il login su Virtuale, in F12 → Applicazione/Archiviazione → Cookie → `virtuale.unibo.it`. Dà accesso a Virtuale con il tuo account, quindi trattalo come una password. Scade quando chiudi la sessione.
+- Il login su Virtuale in Chrome o Firefox: lo script prende da lì il cookie di sessione, senza copiarlo da nessuna parte. Su Windows con Chrome, o se preferisci, puoi passare a mano il cookie `MoodleSession` (F12 → Applicazione/Archiviazione → Cookie → `virtuale.unibo.it`): dà accesso a Virtuale con il tuo account, quindi trattalo come una password.
 - L'anno accademico con cui sostieni l'esame.
 - Il notebook NotebookLM, esistente o da creare.
 - La cartella con i video delle lezioni e, se c'è, il loro elenco.
@@ -26,7 +26,7 @@ Skill per Claude Code che porta un corso universitario su NotebookLM. Parte dall
 
 Prompt di esempio:
 
-> Crea un notebook NotebookLM per il corso https://virtuale.unibo.it/course/view.php?id=XXXXX. Il cookie MoodleSession è `…`. Devo sostenere l'esame con le modalità dell'A.A. 2024/2025: usa solo il materiale di quell'anno. I video delle lezioni sono in `recordings_video/` e l'elenco è in `recordings_list.txt`.
+> Crea un notebook NotebookLM per il corso https://virtuale.unibo.it/course/view.php?id=XXXXX. Devo sostenere l'esame con le modalità dell'A.A. 2024/2025: usa solo il materiale di quell'anno. I video delle lezioni sono in `recordings_video/` e l'elenco è in `recordings_list.txt`.
 
 ## Requisiti
 

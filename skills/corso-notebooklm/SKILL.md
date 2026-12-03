@@ -1,6 +1,6 @@
 ---
 name: corso-notebooklm
-description: Prepara un corso universitario su NotebookLM. Scarica il materiale da Virtuale (Moodle UniBo) usando il cookie MoodleSession. Estrae l'audio dalle registrazioni video delle lezioni e lo trascrive con Whisper large-v3, sulla GPU del PC o su Colab. Corregge nomi e termini trascritti male e carica materiale e trascrizioni in un notebook. Usala quando l'utente vuole un notebook NotebookLM per studiare un corso o preparare un esame. Usala anche quando passa un link virtuale.unibo.it/course/view.php o un cookie MoodleSession, o ha una cartella di registrazioni delle lezioni da trascrivere e caricare su NotebookLM, anche se non nomina la skill. Per un singolo audio (una chiamata, un vocale) basta la skill trascrivi-audio.
+description: Prepara un corso universitario su NotebookLM. Scarica il materiale da Virtuale (Moodle UniBo) con il login che l'utente ha già nel browser. Estrae l'audio dalle registrazioni video delle lezioni e lo trascrive con Whisper large-v3, sulla GPU del PC o su Colab. Corregge nomi e termini trascritti male e carica materiale e trascrizioni in un notebook. Usala quando l'utente vuole un notebook NotebookLM per studiare un corso o preparare un esame. Usala anche quando passa un link virtuale.unibo.it/course/view.php o un cookie MoodleSession, o ha una cartella di registrazioni delle lezioni da trascrivere e caricare su NotebookLM, anche se non nomina la skill. Per un singolo audio (una chiamata, un vocale) basta la skill trascrivi-audio.
 ---
 
 # Corso su NotebookLM
@@ -14,7 +14,7 @@ Chiedi in una sola domanda solo quello che manca. Per le impostazioni proponi il
 | Cosa | Perché |
 |---|---|
 | Link del corso su Virtuale (`https://virtuale.unibo.it/course/view.php?id=…`) | Da qui si ricava tutto il materiale. |
-| Cookie `MoodleSession` | Serve a leggere Virtuale con il login dell'utente. Si trova dopo il login su Virtuale: F12 → Applicazione/Archiviazione → Cookie → `virtuale.unibo.it` → `MoodleSession`. |
+| Login su Virtuale in Chrome o Firefox | `virtuale.py` prende da solo il cookie di sessione dal browser: basta che l'utente abbia aperto Virtuale con il login fatto. Non serve chiedere il cookie. |
 | Anno accademico dell'esame | I corsi cambiano da un anno all'altro: si usa il materiale dell'edizione su cui l'utente viene esaminato, non per forza la più recente. |
 | Notebook | Uno esistente (nome o id) oppure uno da creare. |
 | Cartella dei video e, se c'è, l'elenco delle registrazioni | Le registrazioni di solito non sono su Virtuale e le scarica l'utente. Con l'elenco si controlla che non ne manchi nessuna. |
@@ -22,7 +22,11 @@ Chiedi in una sola domanda solo quello che manca. Per le impostazioni proponi il
 | Con Colab, la cartella di Google Drive per le trascrizioni | Colab ci salva ogni trascrizione appena è pronta: restano anche se il runtime si chiude, e da lì le scarichi. Proponi `corso-notebooklm/<nome della cartella del corso>`. |
 | Blocco della sospensione automatica | Con il blocco, la sospensione automatica non interrompe i comandi che hanno bisogno del PC acceso. Chiudere lo schermo del portatile sospende comunque. Proponi sì. |
 
-**Il cookie dà accesso a Virtuale come l'utente.** Passalo solo come variabile d'ambiente (`MOODLE_SESSION=…`) nei comandi. Non scriverlo in file, memorie o commit. Scade quando la sessione si chiude: se `virtuale.py` dice che la pagina non si apre, chiedi un cookie nuovo.
+**Il login.** `virtuale.py` cerca il cookie `MoodleSession` in tutti i profili di Chrome, Chromium, Brave, Edge e Firefox. Prova i cookie dal più recente e usa il primo che apre la pagina del corso. Il cookie resta in memoria: non viene stampato né scritto.
+- I cookie di Chrome sono cifrati con una chiave del portachiavi di sistema. Su Linux lo script la legge con `secret-tool`; su macOS dal Portachiavi, che può chiedere il permesso all'utente.
+- Se dice che non trova un login valido, chiedi all'utente di aprire Virtuale nel browser, rifare il login se serve, aspettare qualche secondo (il browser salva i cookie su disco con un po' di ritardo) e poi rilancia.
+- Su Windows Chrome cifra i cookie in modo che solo Chrome li legga: lì serve Firefox, oppure il cookie a mano.
+- **Cookie a mano**, se l'utente lo passa o se il browser non funziona: si trova in F12 → Applicazione/Archiviazione → Cookie → `virtuale.unibo.it` → `MoodleSession`. Dà accesso a Virtuale come l'utente: passalo solo come variabile d'ambiente (`MOODLE_SESSION=…`) nei comandi e non scriverlo in file, memorie o commit. Ha la precedenza sul browser.
 
 ## Prerequisiti
 
@@ -46,8 +50,8 @@ Lavora nella cartella del corso. Se non esiste, creala in `~` con il nome del co
 ## 1. Materiale del corso
 
 ```bash
-MOODLE_SESSION=… python3 -I $S/virtuale.py elenco  "URL_CORSO"              # sezioni e attività
-MOODLE_SESSION=… python3 -I $S/virtuale.py scarica "URL_CORSO" materiale/    # file, cartelle, pagine; link esterni in materiale/link.md
+python3 -I $S/virtuale.py elenco  "URL_CORSO"              # sezioni e attività
+python3 -I $S/virtuale.py scarica "URL_CORSO" materiale/    # file, cartelle, pagine; link esterni in materiale/link.md
 ```
 
 - **Edizione giusta.** Siti esterni e repository GitHub collegati dalla pagina possono essere già passati all'anno dopo. Per un repository, prendi l'ultimo commit dell'anno dell'esame (`git log --before=AAAA-08-31 -1`) e dillo all'utente. Per un wiki di corso, cerca la pagina dell'edizione giusta (spesso c'è l'anno nell'URL).
