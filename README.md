@@ -75,4 +75,13 @@ Gli script Python con logica propria contengono un controllo `demo()` che parte 
 
 ## Contribuire
 
-Le pull request si uniscono a `main` sempre con rebase (`gh pr merge --rebase`), mai con un commit di merge o uno squash.
+I commit su `main` devono essere firmati: il ruleset rifiuta quelli senza una firma verificata. Il pulsante "Rebase and merge" di GitHub e `gh pr merge --rebase` ricreano i commit senza firma, quindi le pull request si uniscono in locale, sempre in fast-forward, mai con un commit di merge o uno squash:
+
+```bash
+gh pr checkout N
+git rebase --force-rebase origin/main   # ricrea i commit firmati con la tua chiave, gli autori restano
+git push --force-with-lease             # aggiorna la PR: la CI gira sui commit firmati
+git push origin HEAD:main               # con la CI verde: GitHub segna la PR come unita
+```
+
+Il push su `main` passa solo se è esattamente la testa di una PR con la CI verde. Se la PR viene da un fork che non permette le modifiche dei maintainer, apri una PR tua con i commit firmati e chiudi l'originale.
