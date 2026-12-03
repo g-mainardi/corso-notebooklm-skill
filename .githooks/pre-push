@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs the checks of the CI before every push; the CI runs this same file, so the two cannot drift apart.
+# ponytail: checks the working tree, not the commits being pushed; stash uncommitted changes to check exactly those.
+set -e
+echo "== demo() of the scripts"
+(cd skills/corso-notebooklm/scripts && for f in virtuale controlla prepara_notebooklm hugo2md contenuto_pagina; do python3 -c "import $f; $f.demo()"; done)
+echo "== activities() on real Virtuale pages"
+python3 -I tests/test_virtuale.py
+echo "== shellcheck"
+shellcheck -S warning skills/corso-notebooklm/scripts/*.sh scripts/*.sh .githooks/*

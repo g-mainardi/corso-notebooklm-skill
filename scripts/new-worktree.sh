@@ -15,6 +15,8 @@ warn() { echo "warning: $*" >&2; }
 has() { git -C "$repo" rev-parse -q --verify "$1" >/dev/null; }
 
 git -C "$repo" fetch --prune origin
+# The hooks of .githooks: the config is shared by every worktree of the clone.
+git -C "$repo" config core.hooksPath .githooks
 local_ref=refs/heads/$branch remote_ref=refs/remotes/origin/$branch
 if has "$local_ref"; then
   if ! has "$remote_ref"; then

@@ -69,13 +69,13 @@ skills/corso-notebooklm/
     └── prepara_notebooklm.py     # correzioni + intestazioni dai dati di corso.json
 ```
 
-Gli script Python con logica propria contengono un controllo `demo()` che parte a ogni esecuzione. La GitHub Action in `.github/workflows/test.yml` li lancia tutti, insieme a shellcheck, a ogni pull request e a ogni push su `main`.
+Gli script Python con logica propria contengono un controllo `demo()` che parte a ogni esecuzione. L'hook `.githooks/pre-push` li lancia tutti, insieme a `tests/test_virtuale.py` e a shellcheck, prima di ogni push; la GitHub Action in `.github/workflows/test.yml` lancia lo stesso hook a ogni pull request e a ogni push su `main`.
 
 `tests/test_virtuale.py` confronta le attività che `virtuale.py` legge con una regex con quelle trovate da un parser HTML, su pagine vere di Virtuale in `tests/pagine/`. Se il download sembra sbagliato, per esempio dopo un aggiornamento di Moodle, lancialo su una pagina del corso appena salvata: `python3 -I tests/test_virtuale.py PAGINA.html`. Per aggiungerla ai test riducila prima con `--riduci`, che tiene solo i tag della struttura e toglie testo, link e dati personali: il repository è pubblico.
 
 ## Contribuire
 
-I titoli dei commit seguono [Conventional Commits](https://www.conventionalcommits.org/it/v1.0.0/): `tipo(ambito): descrizione`, con tipo tra `feat`, `fix`, `docs`, `test`, `ci`, `build`, `chore`, `refactor`, `perf`, `style` e `revert`, per esempio `fix(virtuale): …`. L'hook `.githooks/commit-msg` rifiuta un titolo che non li segue; si attiva una volta per clone con `git config core.hooksPath .githooks`, e vale anche nei worktree. La CI applica lo stesso controllo a tutti i commit di ogni pull request, quindi saltare l'hook non basta.
+I titoli dei commit seguono [Conventional Commits](https://www.conventionalcommits.org/it/v1.0.0/): `tipo(ambito): descrizione`, con tipo tra `feat`, `fix`, `docs`, `test`, `ci`, `build`, `chore`, `refactor`, `perf`, `style` e `revert`, per esempio `fix(virtuale): …`. L'hook `.githooks/commit-msg` rifiuta un titolo che non li segue, e la CI applica lo stesso controllo a tutti i commit di ogni pull request, quindi saltare l'hook non basta. Gli hook di `.githooks/` si attivano una volta per clone con `git config core.hooksPath .githooks`, che `scripts/new-worktree.sh` lancia da sé, e valgono anche nei worktree.
 
 I commit su `main` devono essere firmati: il ruleset rifiuta quelli senza una firma verificata. Il pulsante "Rebase and merge" di GitHub e `gh pr merge --rebase` ricreano i commit senza firma, quindi le pull request si uniscono in locale, sempre in fast-forward, mai con un commit di merge o uno squash, con `scripts/ff-merge.sh [N]` (senza numero prende la PR del branch corrente). Lo script fa il rebase del branch su `main`; se il branch ha un commit senza firma, li ricrea tutti firmati con la tua chiave, e gli autori restano. Se il rebase ha spostato il branch, fa il force push e si ferma: lo rilanci quando la CI è di nuovo verde. Altrimenti controlla la CI e fa `git push origin <branch>:main`, poi sposta su `main` le PR aperte che avevano il branch come base.
 
